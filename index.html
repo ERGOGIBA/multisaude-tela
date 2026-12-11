@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de atendimentos</title>
+<style>
+:root{--bg:#f6f8f7;--card:#fff;--ink:#16302b;--mut:#5a6b66;--line:#d6e0dc;--acc:#0f6b64;--warn:#8a5a00;--warnbg:#fff4dc;--bad:#9b2c2c}
+@media(prefers-color-scheme:dark){:root{--bg:#101a18;--card:#17231f;--ink:#e6f0ed;--mut:#9fb3ad;--line:#2b3d38;--acc:#4fc3b8;--warn:#f0c36b;--warnbg:#3a2f12;--bad:#f2a1a1}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+h1{font-size:1.4rem;margin:6px 0}h2{font-size:1.15rem;margin:0 0 8px}.m{color:var(--mut);font-size:.92rem;margin:4px 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--mut);margin:10px 0}
+input,button{font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;padding:0}
+button{cursor:pointer;width:100%;margin:6px 0}button.p{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+button.pac{font-size:1.25rem;font-weight:700;padding:18px}.tabs{display:flex;gap:8px}.tabs button{margin:0}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.opt{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:1rem;margin:8px 0;flex-direction:row}
+.erro{color:var(--bad);min-height:1.2em;white-space:pre-line}.box{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:.95rem}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}.rec b{display:block;font-size:1.05rem}.rec .m{margin:2px 0 6px}button.peq{width:auto;padding:6px 10px;font-size:.85rem;margin:0 0 0 auto}.msg{font-family:ui-monospace,monospace;font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-word}
+.h{border-bottom:1px solid var(--line);padding:8px 0}.h:last-child{border:0}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Registro de atendimentos</h1>
+
+<section id="vazio" hidden><p>Ainda não há pacientes aqui.</p><p class="m">Peça o link de atualização para quem cuida dos recibos e abra por ele.</p></section>
+
+<section id="home" hidden><h2>Quem você atendeu?</h2><div id="pacs"></div>
+<div id="filaBox" class="box" hidden style="cursor:pointer"></div>
+<div id="pendBox" hidden><div class="box" id="pendTxt"></div></div></section>
+
+<section id="atual" hidden><details><summary>Atualizar lista de pacientes</summary>
+<label>Cole aqui o código que você recebeu<input id="cod" autocomplete="off" placeholder="código"></label>
+<button type="button" id="codOk">Atualizar</button><p class="m" id="codMsg" role="status"></p></details></section>
+
+<section id="pac" hidden>
+<button type="button" id="voltar">← Voltar</button>
+<h2 id="pacNome"></h2>
+<div class="tabs"><button type="button" id="tA" class="on">Atendi</button><button type="button" id="tR">Recebi</button></div>
+
+<div id="fA">
+<label>Data do atendimento<input type="date" id="aData"></label>
+<label>Valor<input id="aVal" inputmode="decimal" placeholder="150,00"></label>
+<label class="opt"><input type="radio" name="pg" id="pgSim" checked><span>Pagou no mesmo dia</span></label>
+<label class="opt"><input type="radio" name="pg" id="pgNao"><span>Ainda não pagou</span></label>
+<p class="erro" id="aErr" role="alert"></p>
+<button type="button" class="p" id="aEnv">Continuar</button>
+</div>
+
+<div id="fR" hidden>
+<p class="m">Marque os atendimentos que o paciente pagou.</p>
+<div id="lista"></div>
+<label>Data em que recebeu<input type="date" id="rData"></label>
+<p id="rTot" class="m"></p>
+<p class="erro" id="rErr" role="alert"></p>
+<button type="button" class="p" id="rEnv">Continuar</button>
+</div>
+</section>
+
+<section id="envio" hidden><h2>Enviar</h2>
+<p class="m">Confira e envie. Quem cuida dos recibos recebe isso e faz o resto.</p>
+<div class="msg" id="msgTxt"></div>
+<button type="button" class="p" id="zap">Confirmar e enviar</button>
+<button type="button" id="copia" hidden>Copiar texto</button>
+<button type="button" id="cancela">Cancelar</button>
+<p class="m" id="envMsg" role="status"></p></section>
+
+<section id="histBox" hidden><h2>Enviados</h2><div id="hist"></div></section>
+
+<div id="termos" hidden style="position:fixed;inset:0;background:#fff;z-index:9;overflow:auto;padding:16px">
+<h2>Termos de uso</h2><p class="m">Agenda Priscila, versão 1. Leia com calma e toque em Aceitar no final.</p>
+<div class="box" style="line-height:1.45">
+<p><b>1. Para que serve.</b> Registrar seus atendimentos e pagamentos para o gestor preparar seus recibos do Receita Saúde e o cálculo de INSS e imposto.</p>
+<p><b>2. O que você informa.</b> Nome do paciente, data do atendimento, valor e se foi pago (e quando). Informe só atendimentos que aconteceram e pagamentos que você recebeu.</p>
+<p><b>3. Prazo.</b> Registre cada pagamento no dia em que receber, ou no máximo até o fim da semana. Informação atrasada pode gerar recibo atrasado e multa.</p>
+<p><b>4. Responsabilidade.</b> Você responde pela verdade das informações. O gestor prepara os arquivos com o que você informou, e a emissão é feita em seu nome e com o seu consentimento. Erros ou multas causados por informação errada, incompleta ou atrasada são de quem informou.</p>
+<p><b>5. Dados dos pacientes.</b> Ficam só neste app e na planilha privada do gestor. Não são repassados a terceiros, exceto o que a Receita Federal exige. Não digite CPF, endereço nem diagnóstico no app.</p>
+<p><b>6. Aceite.</b> Ao tocar em Aceitar você declara que leu e concorda. O aceite fica registrado com data e hora.</p>
+</div>
+<label style="display:block;margin:12px 0">Seu nome completo<input id="tNome" autocomplete="off" style="width:100%;font-size:18px;padding:10px"></label>
+<p class="erro" id="tErr" role="alert"></p>
+<button type="button" class="p" id="tOk">Aceitar</button>
+</div>
+<script type="text/plain" id="appjs">
+const $=id=>document.getElementById(id);
+const mem={};
+const sget=k=>{try{const v=localStorage.getItem(k);return v===null?mem[k]:v}catch(e){return mem[k]}};
+const sset=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}};
+const J=(k,d)=>{try{return JSON.parse(sget(k))||d}catch(e){return d}};
+const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const br=iso=>iso.split("-").reverse().join("/");
+const virg=v=>v.toFixed(2).replace(".",",");
+function lerValor(s){s=String(s).trim().replace(/^R\$\s*/,"");if(!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(s))return null;const v=Number(s.replace(/\./g,"").replace(",","."));return v>0&&v<1e6?Math.round(v*100)/100:null}
+const okIso=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+"T12:00:00"));
+let pacs=J("pacs",[]),pend=J("pend",[]),hist=J("hist",[]),atual=null,msgAtual="";
+
+/* lista de pacientes: link com #p=<código> ou código colado */
+function lerCodigo(c){const t=atob(String(c).trim().replace(/-/g,"+").replace(/_/g,"/"));const arr=JSON.parse(decodeURIComponent(escape(t)));
+ if(!Array.isArray(arr))throw 0;
+ const l=arr.filter(x=>x&&/^[\p{L}0-9 ._'-]{1,40}$/u.test(x.s)).map(x=>({s:x.s,v:+x.v>0?+x.v:0}));if(!l.length)throw 0;return l}
+try{const m=location.hash.match(/p=([^&]+)/);if(m){pacs=lerCodigo(m[1]);sset("pacs",JSON.stringify(pacs));history.replaceState(null,"",location.pathname+location.search)}}catch(e){}
+
+const FORM_E={p:"entry.1720158633",d:"entry.1969446019",v:"entry.944721540",g:"entry.908810837"},FORM_URL="";
+let fila=J("fila",[]),voo={};
+function corpo(r){const q=new URLSearchParams();q.set(FORM_E.p,r.p);q.set(FORM_E.d,r.d);q.set(FORM_E.v,r.v);q.set(FORM_E.g,r.g);return q.toString()}
+function linhasDe(linha){const c=linha.split("|");
+ if(c[0]==="ATEND")return[{p:c[1],d:c[2],v:c[3],g:/^PAGO /.test(c[4]||"")?"SIM "+c[4].slice(5):"NAO"}];
+ if(c[0]==="PAGO")return(c[4]||"").split(" ").filter(Boolean).map(d=>{const x=pend.find(y=>y.s===c[1]&&y.d===d);return{p:c[1],d,v:x?virg(x.v):c[3],g:"SIM "+c[2]}});
+ return[]}
+function salvaFila(){sset("fila",JSON.stringify(fila))}
+window.formFim=function(id,ok){delete voo[id];if(ok){fila=fila.filter(r=>r.id!==id);salvaFila()}atualizaFila()};
+function enviaUma(r){if(voo[r.id])return;voo[r.id]=1;
+ if(window.Android&&Android.enviarLinha){try{Android.enviarLinha(r.id,corpo(r))}catch(e){formFim(r.id,false)}return}
+ fetch(FORM_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:corpo(r)}).then(()=>formFim(r.id,true),()=>formFim(r.id,false))}
+function descarrega(){fila.forEach(enviaUma);atualizaFila()}
+function atualizaFila(){const n=fila.length,b=document.getElementById("filaBox");if(b){b.hidden=!n;b.textContent=n?n+" registro(s) ainda não enviados. Sem internet? Eles seguem sozinhos quando voltar. Toque aqui para tentar agora.":""}
+ const m=$("envMsg");if(!$("envio").hidden&&efeitoFeito)m.textContent=n?"Registrado. Enviando… (se não tiver internet, ele envia sozinho depois)":"Enviado com sucesso."}
+window.addEventListener("online",descarrega);
+
+window.recebeCodigo=function(t){try{const m=String(t).match(/[A-Za-z0-9_-]{12,}/g);if(!m)throw 0;m.sort((a,b)=>b.length-a.length);pacs=lerCodigo(m[0]);sset("pacs",JSON.stringify(pacs));home();return true}catch(e){return false}};
+function tela(n){["vazio","home","pac","envio"].forEach(i=>$(i).hidden=i!==n);$("atual").hidden=!(n==="home"||n==="vazio");$("histBox").hidden=!(hist.length&&(n==="home"||n==="vazio"))}
+function home(){
+ if(!pacs.length){tela("vazio");return}
+ const c=$("pacs");c.replaceChildren();
+ pacs.forEach(p=>{const b=document.createElement("button");b.type="button";b.className="pac";b.textContent=p.s;b.onclick=()=>abrir(p);c.append(b)});
+ desenhaReceber();
+ tela("home");desenhaHist()}
+
+/* A receber: confirmar pagamento direto da tela inicial */
+function totalDe(m){return m.reduce((s,x)=>s+Math.round(x.v*100),0)/100}
+function desenhaReceber(){
+ const box=$("pendTxt");box.replaceChildren();const n=pend.length;$("pendBox").hidden=!n;if(!n)return;
+ box.className="";box.style.background="none";box.style.padding="0";
+ const h=document.createElement("h2");h.textContent="A receber";box.append(h);
+ pacs.forEach(p=>{const m=pend.filter(x=>x.s===p.s);if(!m.length)return;
+  const d=document.createElement("div");d.className="rec";
+  const t=document.createElement("b");t.textContent=p.s;
+  const i=document.createElement("p");i.className="m";i.textContent=m.length+" atendimento(s) · R$ "+virg(totalDe(m))+" · "+m.map(x=>x.d.slice(0,5)).join(", ");
+  const b1=document.createElement("button");b1.type="button";b1.className="p";b1.textContent="Recebi tudo hoje";b1.onclick=()=>receberTudo(p);
+  const b2=document.createElement("button");b2.type="button";b2.textContent="Escolher datas ou outro dia";b2.onclick=()=>{abrir(p);desenhaRec();aba("R")};
+  d.append(t,i,b1,b2);box.append(d)})}
+function receberTudo(p){const m=pend.filter(x=>x.s===p.s);if(!m.length)return;atual=p;
+ mostra("PAGO|"+p.s+"|"+br(hoje())+"|"+virg(totalDe(m))+"|"+m.map(x=>x.d).join(" "),null,m)}
+function abrir(p){atual=p;$("pacNome").textContent=p.s;aba("A");$("aData").value=hoje();$("aVal").value=p.v?virg(p.v):"";$("pgSim").checked=true;$("aErr").textContent="";$("rData").value=hoje();desenhaRec();tela("pac")}
+function aba(x){$("fA").hidden=x!=="A";$("fR").hidden=x!=="R";$("tA").className=x==="A"?"on":"";$("tR").className=x==="R"?"on":""}
+$("tA").onclick=()=>aba("A");$("tR").onclick=()=>{desenhaRec();aba("R")};$("voltar").onclick=home;
+
+$("aEnv").onclick=()=>{
+ const d=$("aData").value,v=lerValor($("aVal").value);
+ const e=!okIso(d)?"Escolha a data do atendimento.":!v?"Valor inválido. Exemplo: 150,00":"";
+ $("aErr").textContent=e;if(e)return;
+ const pago=$("pgSim").checked;
+ mostra("ATEND|"+atual.s+"|"+br(d)+"|"+virg(v)+"|"+(pago?"PAGO "+br(d):"NAO"),pago?null:{s:atual.s,d:br(d),v})};
+
+function desenhaRec(){
+ const c=$("lista");c.replaceChildren();const mine=pend.filter(x=>x.s===atual.s);
+ if(!mine.length){const p=document.createElement("p");p.className="m";p.textContent="Nenhum atendimento sem pagamento para este paciente.";c.append(p)}
+ mine.forEach((x,i)=>{const l=document.createElement("label");l.className="opt";const k=document.createElement("input");k.type="checkbox";k.checked=true;k.dataset.i=pend.indexOf(x);k.onchange=soma;
+  const sp=document.createElement("span");sp.textContent=x.d+" · R$ "+virg(x.v);l.append(k,sp);
+  const tr=document.createElement("button");tr.type="button";tr.className="peq";tr.textContent="Tirar da lista";let arm=null;
+  tr.onclick=e=>{e.preventDefault();if(!arm){tr.textContent="Já recebido antes? Toque de novo";arm=setTimeout(()=>{arm=null;tr.textContent="Tirar da lista"},4000);return}
+   clearTimeout(arm);pend=pend.filter(y=>y!==x);sset("pend",JSON.stringify(pend));desenhaRec();desenhaReceber()};
+  l.append(tr);c.append(l)});
+ soma();$("rEnv").disabled=!mine.length}
+function marcados(){return[...$("lista").querySelectorAll("input:checked")].map(k=>pend[+k.dataset.i])}
+function soma(){const m=marcados();const t=m.reduce((s,x)=>s+Math.round(x.v*100),0)/100;$("rTot").textContent=m.length?m.length+" atendimento(s), total R$ "+virg(t):""}
+$("rEnv").onclick=()=>{
+ const m=marcados(),d=$("rData").value;
+ const e=!m.length?"Marque pelo menos um atendimento.":!okIso(d)?"Escolha a data em que recebeu.":"";
+ $("rErr").textContent=e;if(e)return;
+ const t=m.reduce((s,x)=>s+Math.round(x.v*100),0)/100;
+ mostra("PAGO|"+atual.s+"|"+br(d)+"|"+virg(t)+"|"+m.map(x=>x.d).join(" "),null,m)};
+
+let efeito=null,efeitoFeito=false,linhaAtual="",rowsAtuais=[];
+function mostra(linha,novoPend,quitados){
+ msgAtual="Registro de atendimento\n"+linha;efeitoFeito=false;linhaAtual=linha;rowsAtuais=linhasDe(linha);$("msgTxt").textContent=rowsAtuais.map(r=>r.p+" · "+r.d+" · R$ "+r.v+" · "+(r.g==="NAO"?"ainda não pagou":"pago em "+r.g.slice(4))).join("\n");$("envMsg").textContent="";$("zap").hidden=false;efeito={novoPend,quitados};tela("envio")}
+function aplicaEfeito(){
+ if(!efeito)return;
+ if(efeito.novoPend)pend.push(efeito.novoPend);
+ if(efeito.quitados)pend=pend.filter(x=>!efeito.quitados.includes(x));
+ sset("pend",JSON.stringify(pend));
+ hist.unshift({t:rowsAtuais.map(r=>r.p+" · "+r.d+" · R$ "+r.v+" · "+(r.g==="NAO"?"não pago":"pago "+r.g.slice(4))).join("\n"),q:new Date().toLocaleString("pt-BR")});hist=hist.slice(0,30);sset("hist",JSON.stringify(hist));efeito=null}
+$("zap").onclick=()=>{aplicaEfeito();efeitoFeito=true;rowsAtuais.forEach((r,i)=>{r.id=Date.now().toString(36)+i+Math.random().toString(36).slice(2,6);fila.push(r)});salvaFila();$("zap").hidden=true;$("cancela").textContent="Voltar ao início";descarrega()};
+
+$("cancela").onclick=()=>{if(!efeitoFeito)efeito=null;efeitoFeito=false;$("cancela").textContent="Cancelar";home()};
+
+function desenhaHist(){
+ const c=$("hist");c.replaceChildren();
+ hist.slice(0,10).forEach((h,i)=>{const d=document.createElement("div");d.className="h";const t=document.createElement("div");t.className="m";t.textContent=h.q;const m=document.createElement("div");m.className="msg";m.textContent=h.t;d.append(t,m);c.append(d)});
+ $("histBox").hidden=!hist.length}
+$("codOk").onclick=()=>{try{pacs=lerCodigo($("cod").value);sset("pacs",JSON.stringify(pacs));$("cod").value="";$("codMsg").textContent="Lista atualizada.";home()}catch(e){$("codMsg").textContent="Código inválido. Peça um novo."}};
+const TERMOS_V="1";
+function aceito(){try{const a=JSON.parse(sget("aceite")||"null");return a&&a.v===TERMOS_V}catch(e){return false}}
+function mostraTermos(){$("termos").hidden=aceito()}
+$("tOk").onclick=()=>{const n=$("tNome").value.trim().replace(/\s+/g," ");
+ if(n.length<5||!n.includes(" ")){$("tErr").textContent="Digite seu nome completo.";return}
+ const d=new Date(),p2=x=>String(x).padStart(2,"0"),dh=p2(d.getDate())+"/"+p2(d.getMonth()+1)+"/"+d.getFullYear()+" "+p2(d.getHours())+":"+p2(d.getMinutes());
+ sset("aceite",JSON.stringify({v:TERMOS_V,n,q:dh}));
+ fila.push({id:"aceite"+Date.now().toString(36),p:"ACEITE",d:dh,v:"0",g:"Termos v"+TERMOS_V+" aceitos por "+n});salvaFila();
+ $("tErr").textContent="";$("termos").hidden=true;descarrega()};
+mostraTermos();
+$("filaBox").onclick=descarrega;
+home();descarrega();
+</script>
+<script>
+(function(){
+ var URL="https://ergogiba.github.io/multisaude-tela/index.html",K="tela_remota",feito=false;
+ function roda(){var s=document.createElement("script");s.textContent=document.getElementById("appjs").textContent;document.body.appendChild(s);try{Android.pronto()}catch(e){}}
+ if(window.__remoto||!window.Android){roda();return}
+  function fim(h){
+  if(feito)return;feito=true;
+  if(h&&h.indexOf('id="appjs"')>0){try{localStorage.setItem(K,h)}catch(e){}}
+  else{h=null;try{h=localStorage.getItem(K)}catch(e){}}
+  if(h&&h.indexOf('id="appjs"')>0){
+   try{document.open();document.write(h.replace("<head>","<head><script>window.__remoto=1<\/script>"));document.close();return}catch(e){}
+  }
+  roda();
+ }
+ try{
+  var c=new AbortController();setTimeout(function(){c.abort()},3000);
+  fetch(URL+"?t="+Date.now(),{cache:"no-store",signal:c.signal}).then(function(r){return r.ok?r.text():null}).then(fim).catch(function(){fim(null)});
+ }catch(e){fim(null)}
+ setTimeout(function(){fim(null)},3500);
+})();
+</script></main></body></html>
