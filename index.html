@@ -23,7 +23,8 @@ button.pac{font-size:1.25rem;font-weight:700;padding:18px}.tabs{display:flex;gap
 
 <section id="home" hidden><h2>Quem você atendeu?</h2><div id="pacs"></div>
 <div id="filaBox" class="box" hidden style="cursor:pointer"></div>
-<div id="pendBox" hidden><div class="box" id="pendTxt"></div></div></section>
+<div id="pendBox" hidden><div class="box" id="pendTxt"></div></div>
+<div id="contBox" class="box" hidden></div></section>
 
 <section id="atual" hidden><details><summary>Atualizar lista de pacientes</summary>
 <label>Cole aqui o código que você recebeu<input id="cod" autocomplete="off" placeholder="código"></label>
@@ -89,7 +90,7 @@ const br=iso=>iso.split("-").reverse().join("/");
 const virg=v=>v.toFixed(2).replace(".",",");
 function lerValor(s){s=String(s).trim().replace(/^R\$\s*/,"");if(!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(s))return null;const v=Number(s.replace(/\./g,"").replace(",","."));return v>0&&v<1e6?Math.round(v*100)/100:null}
 const okIso=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+"T12:00:00"));
-let pacs=J("pacs",[]),pend=J("pend",[]),hist=J("hist",[]),atual=null,msgAtual="";
+let pacs=J("pacs",[]),pend=J("pend",[]),hist=J("hist",[]),livro=J("livro",[]),atual=null,msgAtual="";
 
 /* lista de pacientes: link com #p=<código> ou código colado */
 function lerCodigo(c){const t=atob(String(c).trim().replace(/-/g,"+").replace(/_/g,"/"));const arr=JSON.parse(decodeURIComponent(escape(t)));
@@ -116,12 +117,26 @@ window.addEventListener("online",descarrega);
 
 window.recebeCodigo=function(t){try{const m=String(t).match(/[A-Za-z0-9_-]{12,}/g);if(!m)throw 0;m.sort((a,b)=>b.length-a.length);pacs=lerCodigo(m[0]);sset("pacs",JSON.stringify(pacs));home();return true}catch(e){return false}};
 function tela(n){["vazio","home","pac","envio"].forEach(i=>$(i).hidden=i!==n);$("atual").hidden=!(n==="home"||n==="vazio");$("histBox").hidden=!(hist.length&&(n==="home"||n==="vazio"))}
+/* Contagem de atendimentos: fica no aparelho e não some quando o pagamento sai da lista */
+function salvaLivro(){sset("livro",JSON.stringify(livro))}
+function atualizaLivro(rows){rows.forEach(r=>{if(!r||r.p==="ACEITE"||!/^\d{2}\/\d{2}\/\d{4}$/.test(r.d))return;
+ const g=r.g&&r.g!=="NAO"?r.g.slice(4):"";let x=livro.find(y=>y.p===r.p&&y.d===r.d);
+ if(x){if(g)x.g=g}else livro.push({p:r.p,d:r.d,g})});salvaLivro()}
+if(!livro.length&&hist.length){hist.slice().reverse().forEach(h=>{atualizaLivro(String(h.t).split("\n").map(l=>{const m=l.match(/^(.+?) · (\d{2}\/\d{2}\/\d{4}) · R\$ .+? · (não pago|pago (.+))$/);return m?{p:m[1],d:m[2],g:m[4]?"SIM "+m[4]:"NAO"}:null}).filter(Boolean))})}
+function desenhaContagem(){const b=$("contBox");b.replaceChildren();if(!livro.length){b.hidden=true;return}
+ const meses={};livro.forEach(x=>{const k=x.d.slice(6)+"-"+x.d.slice(3,5);(meses[k]=meses[k]||[]).push(x)});
+ const ks=Object.keys(meses).sort().reverse().slice(0,2);
+ const h=document.createElement("h2");h.textContent="Atendimentos registrados";b.append(h);
+ ks.forEach(k=>{const L=meses[k];const t=document.createElement("b");t.textContent=k.slice(5)+"/"+k.slice(0,4)+" · total "+L.length;b.append(t);
+  pacs.forEach(p=>{const q=L.filter(x=>x.p===p.s);if(!q.length)return;const e=document.createElement("p");e.className="m";e.textContent=p.s+": "+q.length+" atendimento(s), "+q.filter(x=>x.g).length+" pago(s)";b.append(e)})});
+ const n=document.createElement("p");n.className="m";n.textContent="Conta o que você registrou neste aparelho.";b.append(n);b.hidden=false}
+
 function home(){
  if(!pacs.length){tela("vazio");return}
  const c=$("pacs");c.replaceChildren();
  pacs.forEach(p=>{const b=document.createElement("button");b.type="button";b.className="pac";b.textContent=p.s;b.onclick=()=>abrir(p);c.append(b)});
  desenhaReceber();
- tela("home");desenhaHist()}
+ tela("home");desenhaHist();desenhaContagem()}
 
 /* A receber: confirmar pagamento direto da tela inicial */
 function totalDe(m){return m.reduce((s,x)=>s+Math.round(x.v*100),0)/100}
@@ -176,7 +191,7 @@ function aplicaEfeito(){
  if(efeito.novoPend)pend.push(efeito.novoPend);
  if(efeito.quitados)pend=pend.filter(x=>!efeito.quitados.includes(x));
  sset("pend",JSON.stringify(pend));
- hist.unshift({t:rowsAtuais.map(r=>r.p+" · "+r.d+" · R$ "+r.v+" · "+(r.g==="NAO"?"não pago":"pago "+r.g.slice(4))).join("\n"),q:new Date().toLocaleString("pt-BR")});hist=hist.slice(0,30);sset("hist",JSON.stringify(hist));efeito=null}
+ hist.unshift({t:rowsAtuais.map(r=>r.p+" · "+r.d+" · R$ "+r.v+" · "+(r.g==="NAO"?"não pago":"pago "+r.g.slice(4))).join("\n"),q:new Date().toLocaleString("pt-BR")});hist=hist.slice(0,30);sset("hist",JSON.stringify(hist));atualizaLivro(rowsAtuais);efeito=null}
 $("zap").onclick=()=>{aplicaEfeito();efeitoFeito=true;rowsAtuais.forEach((r,i)=>{r.id=Date.now().toString(36)+i+Math.random().toString(36).slice(2,6);fila.push(r)});salvaFila();$("zap").hidden=true;$("cancela").textContent="Voltar ao início";descarrega()};
 
 $("cancela").onclick=()=>{if(!efeitoFeito)efeito=null;efeitoFeito=false;$("cancela").textContent="Cancelar";home()};
@@ -198,7 +213,7 @@ $("tOk").onclick=()=>{const n=$("tNome").value.trim().replace(/\s+/g," ");
 mostraTermos();
 $("filaBox").onclick=descarrega;
 home();descarrega();
-$("verTela").textContent="Tela de 11/12/2026, versão 2"+(window.__remoto?" · atualizada pela internet":" · do próprio app");
+$("verTela").textContent="Tela de 11/12/2026, versão 3"+(window.__remoto?" · atualizada pela internet":" · do próprio app");
 </script>
 <script>
 (function(){
